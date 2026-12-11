@@ -82,6 +82,22 @@ func testToken(store oauth2.TokenStore) {
 		So(ainfo, ShouldBeNil)
 	})
 
+	Convey("Test non-expiring access token without a refresh token", func() {
+		ctx := context.Background()
+		info := &models.Token{
+			Access:          "non-expiring-access",
+			AccessCreateAt:  time.Now(),
+			AccessExpiresIn: 0,
+		}
+		err := store.Create(ctx, info)
+		So(err, ShouldBeNil)
+
+		ainfo, err := store.GetByAccess(ctx, info.GetAccess())
+		So(err, ShouldBeNil)
+		So(ainfo, ShouldNotBeNil)
+		So(ainfo.GetAccess(), ShouldEqual, info.GetAccess())
+	})
+
 	Convey("Test refresh token store", func() {
 		ctx := context.Background()
 		info := &models.Token{
