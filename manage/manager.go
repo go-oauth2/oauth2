@@ -3,6 +3,7 @@ package manage
 import (
 	"context"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/go-oauth2/oauth2/v4"
@@ -40,6 +41,7 @@ type Manager struct {
 	accessGenerate    oauth2.AccessGenerate
 	tokenStore        oauth2.TokenStore
 	clientStore       oauth2.ClientStore
+	consumeMu         sync.Mutex
 }
 
 // get grant type config
@@ -251,18 +253,33 @@ func (m *Manager) delAuthorizationCode(ctx context.Context, code string) error {
 // get and delete authorization code data
 func (m *Manager) getAndDelAuthorizationCode(ctx context.Context, tgr *oauth2.TokenGenerateRequest) (oauth2.TokenInfo, error) {
 	code := tgr.Code
-	ti, err := m.getAuthorizationCode(ctx, code)
-	if err != nil {
-		return nil, err
-	} else if ti.GetClientID() != tgr.ClientID {
+	var (
+		ti  oauth2.TokenInfo
+		err error
+	)
+	if atomicStore, ok := m.tokenStore.(oauth2.AtomicTokenStore); ok {
+		ti, err = atomicStore.ConsumeByCode(ctx, code)
+		if err != nil {
+			return nil, err
+		}
+		if ti == nil || ti.GetCode() != code || ti.GetCodeCreateAt().Add(ti.GetCodeExpiresIn()).Before(time.Now()) {
+			return nil, errors.ErrInvalidAuthorizeCode
+		}
+	} else {
+		m.consumeMu.Lock()
+		defer m.consumeMu.Unlock()
+		ti, err = m.getAuthorizationCode(ctx, code)
+		if err != nil {
+			return nil, err
+		}
+		if err = m.delAuthorizationCode(ctx, code); err != nil {
+			return nil, err
+		}
+	}
+	if ti.GetClientID() != tgr.ClientID {
 		return nil, errors.ErrInvalidAuthorizeCode
 	} else if codeURI := ti.GetRedirectURI(); codeURI != "" && codeURI != tgr.RedirectURI {
 		return nil, errors.ErrInvalidAuthorizeCode
-	}
-
-	err = m.delAuthorizationCode(ctx, code)
-	if err != nil {
-		return nil, err
 	}
 	return ti, nil
 }
@@ -385,7 +402,40 @@ func (m *Manager) GenerateAccessToken(ctx context.Context, gt oauth2.GrantType, 
 
 // RefreshAccessToken refreshing an access token
 func (m *Manager) RefreshAccessToken(ctx context.Context, tgr *oauth2.TokenGenerateRequest) (oauth2.TokenInfo, error) {
-	ti, err := m.LoadRefreshToken(ctx, tgr.Refresh)
+	rcfg := DefaultRefreshTokenCfg
+	if v := m.rcfg; v != nil {
+		rcfg = v
+	}
+
+	var (
+		ti  oauth2.TokenInfo
+		err error
+	)
+	claimedRefresh := false
+	if rcfg.IsRemoveRefreshing && rcfg.IsGenerateRefresh {
+		if atomicStore, ok := m.tokenStore.(oauth2.AtomicTokenStore); ok {
+			ti, err = atomicStore.ConsumeByRefresh(ctx, tgr.Refresh)
+			if err == nil {
+				if ti == nil || ti.GetRefresh() != tgr.Refresh {
+					err = errors.ErrInvalidRefreshToken
+				} else if ti.GetRefreshExpiresIn() != 0 && ti.GetRefreshCreateAt().Add(ti.GetRefreshExpiresIn()).Before(time.Now()) {
+					err = errors.ErrExpiredRefreshToken
+				} else {
+					claimedRefresh = true
+				}
+			}
+		} else {
+			m.consumeMu.Lock()
+			ti, err = m.LoadRefreshToken(ctx, tgr.Refresh)
+			if err == nil {
+				err = m.tokenStore.RemoveByRefresh(ctx, ti.GetRefresh())
+				claimedRefresh = (err == nil)
+			}
+			m.consumeMu.Unlock()
+		}
+	} else {
+		ti, err = m.LoadRefreshToken(ctx, tgr.Refresh)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -403,11 +453,6 @@ func (m *Manager) RefreshAccessToken(ctx context.Context, tgr *oauth2.TokenGener
 		CreateAt:  time.Now(),
 		TokenInfo: ti,
 		Request:   tgr.Request,
-	}
-
-	rcfg := DefaultRefreshTokenCfg
-	if v := m.rcfg; v != nil {
-		rcfg = v
 	}
 
 	ti.SetAccessCreateAt(td.CreateAt)
@@ -448,7 +493,7 @@ func (m *Manager) RefreshAccessToken(ctx context.Context, tgr *oauth2.TokenGener
 		}
 	}
 
-	if rcfg.IsRemoveRefreshing && rv != "" {
+	if rcfg.IsRemoveRefreshing && rv != "" && !claimedRefresh {
 		// remove the old refresh token
 		if err := m.tokenStore.RemoveByRefresh(ctx, oldRefresh); err != nil {
 			return nil, err

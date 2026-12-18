@@ -32,4 +32,14 @@ type (
 		// use the refresh token for token information data
 		GetByRefresh(ctx context.Context, refresh string) (TokenInfo, error)
 	}
+
+	// AtomicTokenStore is an optional extension to TokenStore providing atomic
+	// single-use claim semantics for authorization codes and rotating refresh tokens.
+	AtomicTokenStore interface {
+		// Atomically fetch and remove an authorization code; returns (nil, nil) if absent.
+		ConsumeByCode(ctx context.Context, code string) (TokenInfo, error)
+
+		// Atomically fetch and remove a refresh token mapping; returns (nil, nil) if absent.
+		ConsumeByRefresh(ctx context.Context, refresh string) (TokenInfo, error)
+	}
 )

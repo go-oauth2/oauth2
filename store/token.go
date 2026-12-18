@@ -162,3 +162,55 @@ func (ts *TokenStore) GetByRefresh(ctx context.Context, refresh string) (oauth2.
 	}
 	return ts.getData(basicID)
 }
+
+// ConsumeByCode atomically fetches and deletes an authorization code in a single write transaction.
+func (ts *TokenStore) ConsumeByCode(ctx context.Context, code string) (oauth2.TokenInfo, error) {
+	var ti oauth2.TokenInfo
+	err := ts.db.Update(func(tx *buntdb.Tx) error {
+		jv, err := tx.Delete(code)
+		if err != nil {
+			return err
+		}
+		var tm models.Token
+		if err := json.Unmarshal([]byte(jv), &tm); err != nil {
+			return err
+		}
+		ti = &tm
+		return nil
+	})
+	if err != nil {
+		if err == buntdb.ErrNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return ti, nil
+}
+
+// ConsumeByRefresh atomically fetches and deletes a refresh token in a single write transaction.
+func (ts *TokenStore) ConsumeByRefresh(ctx context.Context, refresh string) (oauth2.TokenInfo, error) {
+	var ti oauth2.TokenInfo
+	err := ts.db.Update(func(tx *buntdb.Tx) error {
+		basicID, err := tx.Delete(refresh)
+		if err != nil {
+			return err
+		}
+		jv, err := tx.Get(basicID)
+		if err != nil {
+			return err
+		}
+		var tm models.Token
+		if err := json.Unmarshal([]byte(jv), &tm); err != nil {
+			return err
+		}
+		ti = &tm
+		return nil
+	})
+	if err != nil {
+		if err == buntdb.ErrNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return ti, nil
+}
