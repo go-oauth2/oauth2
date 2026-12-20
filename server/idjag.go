@@ -133,15 +133,9 @@ func validateIDJAGAssertion(ctx context.Context, cfg *Config, clientID, assertio
 		return nil, errors.ErrInvalidGrant
 	}
 
-	audFound := false
-	for _, a := range verified.Audience {
-		if a == cfg.IDJAGAudience {
-			audFound = true
-			break
-		}
-	}
-
-	if !audFound {
+	// Spec Section 4.4.1: an aud array MUST contain exactly one element, and that
+	// element MUST be this server's issuer identifier (prevents audience injection).
+	if len(verified.Audience) != 1 || verified.Audience[0] != cfg.IDJAGAudience {
 		return nil, errors.ErrInvalidGrant
 	}
 

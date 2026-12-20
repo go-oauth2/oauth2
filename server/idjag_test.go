@@ -343,3 +343,14 @@ func TestNewOIDCIssuerKeyResolver(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateIDJAGAssertionRejectsMultipleAudiences(t *testing.T) {
+	key := mustGenRSAKey(t)
+	cfg := baseConfig(key)
+	c := validClaims("jti-multi-aud", 5*time.Minute)
+	c["aud"] = []string{testAudience, "https://other-as.example.com"}
+	_, err := validateIDJAGAssertion(context.Background(), cfg, testClientID, signRS256(t, key, c, nil))
+	if err != errors.ErrInvalidGrant {
+		t.Fatalf("got %v, want ErrInvalidGrant", err)
+	}
+}
