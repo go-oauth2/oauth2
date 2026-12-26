@@ -96,3 +96,29 @@ func TestDefaultValidateURIParseError(t *testing.T) {
 		t.Error("expected parse error for malformed base URI")
 	}
 }
+
+func TestDefaultValidateURIRejectsFragment(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		base     string
+		redirect string
+		wantErr  bool
+	}{
+		{"fragment in redirect", "https://example.com", "https://example.com/cb#frag", true},
+		{"empty fragment in redirect", "https://example.com", "https://example.com/cb#", true},
+		{"fragment with query in redirect", "https://example.com", "https://example.com/cb?x=1#frag", true},
+		{"fragment in base", "https://example.com#frag", "https://example.com/cb", true},
+		{"encoded hash in path", "https://example.com", "https://example.com/cb%23frag", false},
+		{"plain redirect", "https://example.com", "https://example.com/cb?x=1", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := manage.DefaultValidateURI(tc.base, tc.redirect)
+			if tc.wantErr && err == nil {
+				t.Fatalf("DefaultValidateURI(%q, %q) = nil, want error", tc.base, tc.redirect)
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("DefaultValidateURI(%q, %q) = %v, want nil", tc.base, tc.redirect, err)
+			}
+		})
+	}
+}
