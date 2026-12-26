@@ -20,6 +20,8 @@ type (
 // redirectURI is accepted only when all of the following hold:
 //   - baseURI and redirectURI both parse and both have a non-empty scheme and host;
 //   - redirectURI carries no userinfo ("user@host");
+//   - neither URI carries a fragment (RFC 6749 Section 3.1.2: the redirection
+//     endpoint URI must not include a fragment component);
 //   - the schemes are equal (case-insensitive);
 //   - the effective ports are equal (an omitted port means the scheme default, 80 for http and 443 for https);
 //   - the hosts are equal (case-insensitive, ignoring a trailing dot), or the redirect host is a
@@ -45,6 +47,11 @@ func DefaultValidateURI(baseURI string, redirectURI string) error {
 		return errors.ErrInvalidRedirectURI
 	}
 	if redirect.User != nil {
+		return errors.ErrInvalidRedirectURI
+	}
+	// A literal "#" starts a fragment; an encoded "%23" in the path is fine.
+	// url.Parse drops an empty trailing fragment, so check the raw strings.
+	if strings.Contains(baseURI, "#") || strings.Contains(redirectURI, "#") {
 		return errors.ErrInvalidRedirectURI
 	}
 	if !strings.EqualFold(redirect.Scheme, base.Scheme) {
