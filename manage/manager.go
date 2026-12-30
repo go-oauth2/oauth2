@@ -32,16 +32,19 @@ func NewManager() *Manager {
 
 // Manager provide authorization management
 type Manager struct {
-	codeExp           time.Duration
-	gtcfg             map[oauth2.GrantType]*Config
-	rcfg              *RefreshingConfig
-	validateURI       ValidateURIHandler
-	extractExtension  ExtractExtensionHandler
-	authorizeGenerate oauth2.AuthorizeGenerate
-	accessGenerate    oauth2.AccessGenerate
-	tokenStore        oauth2.TokenStore
-	clientStore       oauth2.ClientStore
-	consumeMu         sync.Mutex
+	codeExp               time.Duration
+	deviceCodeExp         time.Duration
+	devicePollingInterval time.Duration
+	gtcfg                 map[oauth2.GrantType]*Config
+	rcfg                  *RefreshingConfig
+	validateURI           ValidateURIHandler
+	extractExtension      ExtractExtensionHandler
+	authorizeGenerate     oauth2.AuthorizeGenerate
+	accessGenerate        oauth2.AccessGenerate
+	tokenStore            oauth2.TokenStore
+	clientStore           oauth2.ClientStore
+	deviceStore           oauth2.DeviceAuthorizationStore
+	consumeMu             sync.Mutex
 }
 
 // get grant type config
@@ -60,8 +63,25 @@ func (m *Manager) grantConfig(gt oauth2.GrantType) *Config {
 		return DefaultClientTokenCfg
 	case oauth2.JWTBearer:
 		return DefaultJWTBearerTokenCfg
+	case oauth2.DeviceCode:
+		return DefaultDeviceTokenCfg
 	}
 	return &Config{}
+}
+
+// SetDeviceCodeExp set the device code expiration time
+func (m *Manager) SetDeviceCodeExp(exp time.Duration) {
+	m.deviceCodeExp = exp
+}
+
+// SetDevicePollingInterval set the device authorization polling interval
+func (m *Manager) SetDevicePollingInterval(interval time.Duration) {
+	m.devicePollingInterval = interval
+}
+
+// MapDeviceAuthorizationStorage mapping the device authorization store interface
+func (m *Manager) MapDeviceAuthorizationStorage(stor oauth2.DeviceAuthorizationStore) {
+	m.deviceStore = stor
 }
 
 // SetAuthorizeCodeExp set the authorization code expiration time
@@ -87,6 +107,11 @@ func (m *Manager) SetPasswordTokenCfg(cfg *Config) {
 // SetClientTokenCfg set the client grant token config
 func (m *Manager) SetClientTokenCfg(cfg *Config) {
 	m.gtcfg[oauth2.ClientCredentials] = cfg
+}
+
+// SetDeviceTokenCfg set the device code grant token config
+func (m *Manager) SetDeviceTokenCfg(cfg *Config) {
+	m.gtcfg[oauth2.DeviceCode] = cfg
 }
 
 // SetRefreshTokenCfg set the refreshing token config
@@ -312,12 +337,8 @@ func (m *Manager) GenerateAccessToken(ctx context.Context, gt oauth2.GrantType, 
 	if err != nil {
 		return nil, err
 	}
-	if cliPass, ok := cli.(oauth2.ClientPasswordVerifier); ok {
-		if !cliPass.VerifyPassword(tgr.ClientSecret) {
-			return nil, errors.ErrInvalidClient
-		}
-	} else if len(cli.GetSecret()) > 0 && tgr.ClientSecret != cli.GetSecret() {
-		return nil, errors.ErrInvalidClient
+	if err := verifyClientSecret(cli, tgr.ClientSecret); err != nil {
+		return nil, err
 	}
 	if tgr.RedirectURI != "" {
 		if err := m.validateURI(cli.GetDomain(), tgr.RedirectURI); err != nil {

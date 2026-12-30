@@ -30,6 +30,7 @@ const (
 	Refreshing          GrantType = "refresh_token"
 	Implicit            GrantType = "__implicit"
 	JWTBearer           GrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+	DeviceCode          GrantType = "urn:ietf:params:oauth:grant-type:device_code"
 )
 
 func (gt GrantType) String() string {
@@ -37,7 +38,8 @@ func (gt GrantType) String() string {
 		gt == PasswordCredentials ||
 		gt == ClientCredentials ||
 		gt == Refreshing ||
-		gt == JWTBearer {
+		gt == JWTBearer ||
+		gt == DeviceCode {
 		return string(gt)
 	}
 	return ""

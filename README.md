@@ -166,6 +166,48 @@ if !ok || !token.Valid {
 }
 ```
 
+## Device Authorization Grant (RFC 8628)
+
+Enable the device authorization grant explicitly, map a device authorization store, and configure
+the user verification page:
+
+```go
+manager.MapDeviceAuthorizationStorage(manage.NewMemoryDeviceAuthorizationStore())
+
+srv := server.NewDefaultServer(manager)
+srv.SetAllowedGrantType(
+	oauth2.AuthorizationCode,
+	oauth2.Refreshing,
+	oauth2.DeviceCode,
+)
+srv.SetDeviceVerificationURI("https://example.com/device")
+// Public clients only send client_id in the form body.
+srv.SetClientInfoHandler(server.ClientFormHandler)
+
+http.HandleFunc("/device_authorization", func(w http.ResponseWriter, r *http.Request) {
+	if err := srv.HandleDeviceAuthorizationRequest(w, r); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
+})
+```
+
+Choose `server.ClientFormHandler` for public clients (or form-based confidential clients) and
+`server.ClientBasicHandler` (the default) for confidential clients using HTTP Basic authentication.
+
+The verification page should look up the request with `srv.LoadDeviceAuthorization(ctx, r.FormValue("user_code"))`
+and call `srv.ApproveDeviceAuthorization(ctx, userCode, userID)` or
+`srv.DenyDeviceAuthorization(ctx, userCode)` after authenticating the user. Serve this page over
+TLS, protect it against CSRF, and rate-limit user code guesses (RFC 8628 section 5.3). When using
+`verification_uri_complete`, still display the user code and require the user to confirm it.
+The device authorization endpoint must also be rate-limited to prevent exhausting the store.
+
+`manage.NewMemoryDeviceAuthorizationStore()` is only a single-process in-memory store. Multiple
+instances or persistence require a shared `oauth2.DeviceAuthorizationStore` mapped with
+`manager.MapDeviceAuthorizationStorage(storer)`. A shared store must implement the atomic
+`Approve`, `Deny`, `CompareAndSwapPollState`, and `Consume` operations, increment
+`DeviceAuthorization.Version` on every state mutation, and return
+`oauth2.ErrDeviceAuthorizationConflict` from `Create` on code collisions.
+
 ## Store Implements
 
 - [BuntDB](https://github.com/tidwall/buntdb)(default store)

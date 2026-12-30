@@ -47,6 +47,10 @@ var (
 	ErrCodeChallengeRquired           = errors.New("invalid_request")
 	ErrUnsupportedCodeChallengeMethod = errors.New("invalid_request")
 	ErrInvalidCodeChallengeLen        = errors.New("invalid_request")
+	ErrAuthorizationPending           = errors.New("authorization_pending")
+	ErrSlowDown                       = errors.New("slow_down")
+	ErrExpiredToken                   = errors.New("expired_token")
+	ErrDeviceAccessDenied             = errors.New("access_denied")
 )
 
 // Descriptions error description
@@ -65,6 +69,10 @@ var Descriptions = map[error]string{
 	ErrUnsupportedCodeChallengeMethod: "Selected code_challenge_method not supported",
 	ErrInvalidCodeChallengeLen:        "Code challenge length must be between 43 and 128 charachters long",
 	ErrInsufficientUserAuthentication: "The authentication event does not meet the required assurance level",
+	ErrAuthorizationPending:           "The authorization request is still pending as the end user has not yet completed the user interaction steps",
+	ErrSlowDown:                       "The authorization request is still pending and polling should continue, but the interval must be increased by 5 seconds for this and all subsequent requests",
+	ErrExpiredToken:                   "The device_code has expired, and the device authorization session has concluded",
+	ErrDeviceAccessDenied:             "The authorization request was denied by the end user",
 }
 
 // StatusCodes response error HTTP status code
@@ -83,4 +91,8 @@ var StatusCodes = map[error]int{
 	ErrUnsupportedCodeChallengeMethod: 400,
 	ErrInvalidCodeChallengeLen:        400,
 	ErrInsufficientUserAuthentication: 400,
+	ErrAuthorizationPending:           400,
+	ErrSlowDown:                       400,
+	ErrExpiredToken:                   400,
+	ErrDeviceAccessDenied:             400,
 }
