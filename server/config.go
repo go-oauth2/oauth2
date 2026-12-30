@@ -22,6 +22,9 @@ type Config struct {
 	IDJAGIssuerKeyResolver      IssuerKeyResolver         // required when JWTBearer enabled
 	IDJAGAuthorizationHandler   IDJAGAuthorizationHandler // policy hook
 	IDJAGReplayStore            oauth2.AssertionReplayStore
+	DeviceVerificationURI       string        // user verification page for device authorization
+	DeviceCodeExp               time.Duration // device code lifetime, default 10 minutes
+	DevicePollingInterval       time.Duration // minimum device token polling interval, default 5 seconds
 }
 
 // NewConfig create to configuration instance
@@ -39,6 +42,8 @@ func NewConfig() *Config {
 			oauth2.CodeChallengePlain,
 			oauth2.CodeChallengeS256,
 		},
+		DeviceCodeExp:         time.Minute * 10,
+		DevicePollingInterval: time.Second * 5,
 	}
 }
 

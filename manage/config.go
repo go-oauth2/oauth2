@@ -37,4 +37,7 @@ var (
 	DefaultClientTokenCfg        = &Config{AccessTokenExp: time.Hour * 2}
 	DefaultRefreshTokenCfg       = &RefreshingConfig{IsGenerateRefresh: true, IsRemoveAccess: true, IsRemoveRefreshing: true}
 	DefaultJWTBearerTokenCfg     = &Config{AccessTokenExp: time.Hour * 2, IsGenerateRefresh: false}
+	DefaultDeviceTokenCfg        = &Config{AccessTokenExp: time.Hour * 2, RefreshTokenExp: time.Hour * 24 * 30, IsGenerateRefresh: true}
+	DefaultDeviceCodeExp         = time.Minute * 10
+	DefaultDevicePollingInterval = time.Second * 5
 )

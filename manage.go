@@ -8,19 +8,22 @@ import (
 
 // TokenGenerateRequest provide to generate the token request parameters
 type TokenGenerateRequest struct {
-	ClientID            string
-	ClientSecret        string
-	UserID              string
-	RedirectURI         string
-	Scope               string
-	Code                string
-	CodeChallenge       string
-	CodeChallengeMethod CodeChallengeMethod
-	Refresh             string
-	CodeVerifier        string
-	AccessTokenExp      time.Duration
-	Request             *http.Request
-	Assertion           string
+	ClientID              string
+	ClientSecret          string
+	UserID                string
+	RedirectURI           string
+	Scope                 string
+	Code                  string
+	CodeChallenge         string
+	CodeChallengeMethod   CodeChallengeMethod
+	Refresh               string
+	CodeVerifier          string
+	AccessTokenExp        time.Duration
+	Request               *http.Request
+	Assertion             string
+	DeviceCode            string
+	DeviceCodeExp         time.Duration
+	DevicePollingInterval time.Duration
 }
 
 // Manager authorization management interface

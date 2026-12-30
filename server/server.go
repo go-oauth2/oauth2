@@ -324,8 +324,10 @@ func (s *Server) HandleAuthorizeRequest(w http.ResponseWriter, r *http.Request) 
 
 // ValidationTokenRequest the token request validation
 func (s *Server) ValidationTokenRequest(r *http.Request) (oauth2.GrantType, *oauth2.TokenGenerateRequest, error) {
+	// Device authorization requests must be POST so device_code never appears
+	// in a URL or access log, even when AllowGetAccessRequest is enabled.
 	if v := r.Method; !(v == "POST" ||
-		(s.Config.AllowGetAccessRequest && v == "GET")) {
+		(s.Config.AllowGetAccessRequest && v == "GET" && r.FormValue("grant_type") != oauth2.DeviceCode.String())) {
 		return "", nil, errors.ErrInvalidRequest
 	}
 
@@ -385,6 +387,11 @@ func (s *Server) ValidationTokenRequest(r *http.Request) (oauth2.GrantType, *oau
 			return "", nil, errors.ErrInvalidRequest
 		}
 		tgr.Scope = r.FormValue("scope")
+	case oauth2.DeviceCode:
+		tgr.DeviceCode = r.FormValue("device_code")
+		if tgr.DeviceCode == "" {
+			return "", nil, errors.ErrInvalidRequest
+		}
 	}
 	return gt, tgr, nil
 }
@@ -484,6 +491,12 @@ func (s *Server) GetAccessToken(ctx context.Context, gt oauth2.GrantType, tgr *o
 		return ti, nil
 	case oauth2.JWTBearer:
 		return s.handleIDJAGGrant(ctx, tgr)
+	case oauth2.DeviceCode:
+		dm, ok := s.Manager.(oauth2.DeviceAuthorizationManager)
+		if !ok {
+			return nil, errors.ErrServerError
+		}
+		return dm.PollDeviceAuthorization(ctx, tgr)
 	}
 
 	return nil, errors.ErrUnsupportedGrantType

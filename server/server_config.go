@@ -103,3 +103,8 @@ func (s *Server) SetRefreshTokenResolveHandler(handler RefreshTokenResolveHandle
 func (s *Server) SetAccessTokenResolveHandler(handler AccessTokenResolveHandler) {
 	s.AccessTokenResolveHandler = handler
 }
+
+// SetDeviceVerificationURI set the user verification page URI for device authorization
+func (s *Server) SetDeviceVerificationURI(uri string) {
+	s.Config.DeviceVerificationURI = uri
+}
